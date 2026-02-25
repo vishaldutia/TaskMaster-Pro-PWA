@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TaskMaster Pro</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00e5a0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TaskMaster Pro">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
+<style>
+  :root {
+    --bg-primary: #0a0a0f;
+    --bg-secondary: #12121a;
+    --bg-card: #1a1a26;
+    --bg-card-hover: #222233;
+    --accent: #00e5a0;
+    --accent-dim: #00e5a020;
+    --accent-mid: #00e5a060;
+    --text-primary: #eeeef0;
+    --text-secondary: #8888a0;
+    --text-muted: #555566;
+    --danger: #ff4466;
+    --warning: #ffaa22;
+    --info: #4488ff;
+    --border: #2a2a3a;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Ambient background glow */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(ellipse at 30% 20%, #00e5a008 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 80%, #4488ff06 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Status Bar */
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 20px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--bg-primary);
+    backdrop-filter: blur(20px);
+  }
+  .status-bar .time { font-weight: 600; }
+  .status-icons { display:flex; gap:6px; align-items:center; }
+  .status-icons svg { width:14px; height:14px; }
+
+  /* Header */
+  .header {
+    padding: 16px 20px 12px;
+    position: relative;
+    z-index: 1;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--accent), #44ddff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header p {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    font-weight: 400;
+  }
+
+  /* Navigation Tabs */
+  .nav-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 0 16px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    position: relative;
+    z-index: 1;
+  }
+  .nav-tabs::-webkit-scrollbar { display:none; }
+
+  .nav-tab {
+    flex-shrink: 0;
+    padding: 10px 16px;
+    border-radius: 50px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .nav-tab:hover { border-color: var(--accent-mid); }
+  .nav-tab.active {
+    background: var(--accent);
+    color: var(--bg-primary);
+    border-color: var(--accent);
+    font-weight: 600;
+    box-shadow: 0 0 20px var(--accent-dim), 0 4px 12px rgba(0,229,160,0.2);
+  }
+  .nav-tab svg { width:15px; height:15px; }
+  .nav-tab.active svg { stroke: var(--bg-primary); }
+
+  /* Panels */
+  .panel {
+    display: none;
+    padding: 0 16px 100px;
+    position: relative;
+    z-index: 1;
+    animation: fadeUp 0.35s ease;
+  }
+  .panel.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity:0; transform: translateY(12px); }
+    to { opacity:1; transform: translateY(0); }
+  }
+
+  /* Cards */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 14px;
+    transition: all 0.2s;
+  }
+  .card:hover { border-color: var(--accent-mid); }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .card-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .card-icon svg { width:20px; height:20px; }
+  .card-icon.green { background: #00e5a018; color: var(--accent); }
+  .card-icon.blue { background: #4488ff18; color: var(--info); }
+  .card-icon.orange { background: #ffaa2218; color: var(--warning); }
+  .card-icon.red { background: #ff446618; color: var(--danger); }
+
+  .card-title { font-size:16px; font-weight:600; }
+  .card-subtitle { font-size:12px; color:var(--text-secondary); margin-top:1px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-radius: 50px;
+    border: none;
+    font-family: 'Outfit', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn svg { width:16px; height:16px; }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg-primary);
+    box-shadow: 0 4px 16px rgba(0,229,160,0.25);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(0,229,160,0.35); }
+  .btn-primary:active { transform: scale(0.97); }
+
+  .btn-secondary {
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: 1.5px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); }
+
+  .btn-danger {
+    background: #ff446620;
+    color: var(--danger);
+    border: 1.5px solid #ff446640;
+  }
+
+  .btn-sm { padding: 8px 16px; font-size:12px; }
+  .btn-block { width:100%; }
+
+  /* File Explorer */
+  .file-list { display:flex; flex-direction:column; gap:2px; }
+
+  .file-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1px solid transparent;
+  }
+  .file-item:hover { background: var(--bg-card-hover); border-color: var(--border); }
+  .file-item:active { transform: scale(0.99); }
+
+  .file-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .file-icon.folder { background: #ffaa2220; color: var(--warning); }
+  .file-icon.image { background: #ff66aa20; color: #ff66aa; }
+  .file-icon.doc { background: #4488ff20; color: var(--info); }
+  .file-icon.video { background: #aa44ff20; color: #aa44ff; }
+  .file-icon.audio { background: #00e5a020; color: var(--accent); }
+  .file-icon.other { background: #88889920; color: var(--text-secondary); }
+
+  .file-info { flex:1; min-width:0; }
+  .file-name { font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .file-meta { font-size:11px; color:var(--text-muted); margin-top:2px; }
+
+  .file-actions { display:flex; gap:4px; }
+  .file-action-btn {
+    width:32px; height:32px;
+    border-radius:8px;
+    border:none;
+    background:transparent;
+    color:var(--text-secondary);
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition: all 0.15s;
+  }
+  .file-action-btn:hover { background: var(--bg-card); color: var(--accent); }
+  .file-action-btn svg { width:16px; height:16px; }
+
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 0;
+    font-size: 12px;
+    color: var(--text-muted);
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex-wrap: nowrap;
+  }
+  .breadcrumb::-webkit-scrollbar { display:none; }
+  .breadcrumb span {
+    cursor: pointer;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    transition: color 0.15s;
+  }
+  .breadcrumb span:hover { color: var(--accent); }
+  .breadcrumb span:last-child { color: var(--text-primary); font-weight:500; }
+  .breadcrumb .sep { color:var(--text-muted); cursor:default; }
+
+  /* OCR Section */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .upload-zone:hover { border-color: var(--accent); background: var(--accent-dim); }
+  .upload-zone.dragover { border-color: var(--accent); background: var(--accent-dim); transform: scale(1.01); }
+  .upload-zone svg { width:48px; height:48px; color:var(--text-muted); margin-bottom:12px; }
+  .upload-zone h3 { font-size:16px; font-weight:600; margin-bottom:4px; }
+  .upload-zone p { font-size:13px; color:var(--text-secondary); }
+
+  .ocr-preview {
+    position: relative;
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .ocr-preview img {
+    width: 100%;
+    max-height: 300px;
+    object-fit: contain;
+    background: var(--bg-secondary);
+    border-radius: var(--radius);
+  }
+
+  .ocr-result {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-primary);
+    max-height: 300px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .lang-select {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: 'Outfit', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238888a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    transition: border-color 0.2s;
+  }
+  .lang-select:focus { outline:none; border-color: var(--accent); }
+  .lang-select option { background: var(--bg-card); }
+
+  /* Progress */
+  .progress-bar {
+    width: 100%;
+    height: 6px;
+    background: var(--bg-secondary);
+    border-radius: 3px;
+    overflow: hidden;
+    margin: 12px 0;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #44ddff);
+    border-radius: 3px;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 10px var(--accent-mid);
+  }
+
+  .progress-text {
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-align: center;
+    margin-top: 6px;
+  }
+
+  /* Image Crop */
+  .crop-container {
+    position: relative;
+    background: var(--bg-secondary);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .crop-container canvas {
+    width: 100%;
+    display: block;
+    border-radius: var(--radius);
+  }
+
+  /* App Launcher */
+  .app-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    padding: 8px 0;
+  }
+  .app-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 8px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.2s;
+    border: 1px solid transparent;
+  }
+  .app-item:hover { background: var(--bg-card); border-color: var(--border); }
+  .app-item:active { transform: scale(0.93); }
+
+  .app-icon-wrapper {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    position: relative;
+  }
+  .app-name {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-align: center;
+    line-height: 1.3;
+    max-width: 70px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: var(--bg-secondary);
+    border: 1.5px solid var(--border);
+    border-radius: 50px;
+    margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+  .search-box:focus-within { border-color: var(--accent); }
+  .search-box svg { width:16px; height:16px; color:var(--text-muted); flex-shrink:0; }
+  .search-box input {
+    flex:1;
+    border:none;
+    background:transparent;
+    color:var(--text-primary);
+    font-family:'Outfit',sans-serif;
+    font-size:14px;
+    outline:none;
+  }
+  .search-box input::placeholder { color:var(--text-muted); }
+
+  /* Clipboard Section */
+  .clipboard-history {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .clip-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+  .clip-item:hover { border-color: var(--accent-mid); }
+  .clip-item:active { transform: scale(0.99); }
+
+  .clip-badge {
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+  .clip-badge.text { background: #00e5a018; color: var(--accent); }
+  .clip-badge.image { background: #ff66aa18; color: #ff66aa; }
+
+  .clip-content {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .clip-time { font-size:10px; color:var(--text-muted); flex-shrink:0; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    padding: 12px 24px;
+    background: var(--accent);
+    color: var(--bg-primary);
+    border-radius: 50px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 1000;
+    opacity: 0;
+    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 8px 32px rgba(0,229,160,0.3);
+    pointer-events: none;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Bottom Nav */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-around;
+    padding: 10px 8px 18px;
+    background: linear-gradient(to top, var(--bg-primary) 70%, transparent);
+    backdrop-filter: blur(20px);
+    z-index: 100;
+  }
+  .bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'Outfit', sans-serif;
+  }
+  .bottom-nav-item svg { width:22px; height:22px; transition: all 0.2s; }
+  .bottom-nav-item span { font-size:10px; font-weight:500; }
+  .bottom-nav-item.active { color: var(--accent); }
+  .bottom-nav-item.active svg { filter: drop-shadow(0 0 6px var(--accent-mid)); }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+  }
+  .empty-state svg { width:64px; height:64px; margin-bottom:16px; opacity:0.3; }
+  .empty-state h3 { font-size:16px; font-weight:600; color:var(--text-secondary); margin-bottom:4px; }
+  .empty-state p { font-size:13px; }
+
+  /* Loading spinner */
+  .spinner {
+    width: 24px;
+    height: 24px;
+    border: 2.5px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin: 0 auto;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* Scroll styling */
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+  .hidden { display:none !important; }
+
+  /* Crop controls */
+  .crop-controls {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+
+  .sensitivity-slider {
+    width: 100%;
+    margin: 10px 0;
+    -webkit-appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    outline: none;
+  }
+  .sensitivity-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,229,160,0.3);
+  }
+
+  .label { font-size:12px; color:var(--text-secondary); font-weight:500; margin-bottom:6px; display:block; }
+
+  .stat-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat-card {
+    flex: 1;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    text-align: center;
+  }
+  .stat-value { font-size:20px; font-weight:700; color:var(--accent); }
+  .stat-label { font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
+
+  /* PWA Install Banner */
+  .install-banner {
+    position: fixed;
+    bottom: 70px;
+    left: 12px;
+    right: 12px;
+    background: linear-gradient(135deg, #1a1a26, #222236);
+    border: 1.5px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    z-index: 200;
+    box-shadow: 0 8px 40px rgba(0,229,160,0.15), 0 0 0 1px rgba(0,229,160,0.1);
+    animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .install-banner.hidden { display: none; }
+  @keyframes slideUp {
+    from { opacity:0; transform: translateY(30px); }
+    to { opacity:1; transform: translateY(0); }
+  }
+  .install-banner-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 22px;
+  }
+  .install-banner-text { flex: 1; }
+  .install-banner-text h4 { font-size:14px; font-weight:600; color:var(--text-primary); }
+  .install-banner-text p { font-size:11px; color:var(--text-secondary); margin-top:2px; }
+  .install-banner-actions { display:flex; gap:8px; flex-shrink:0; }
+  .install-btn {
+    padding: 8px 18px;
+    border-radius: 50px;
+    border: none;
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .install-btn.primary { background: var(--accent); color: var(--bg-primary); }
+  .install-btn.dismiss { background: transparent; color: var(--text-muted); }
+
+</style>
+</head>
+<body>
+
+<!-- Status Bar -->
+<div class="status-bar">
+  <span class="time" id="statusTime">9:41</span>
+  <div class="status-icons">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="18" height="12" rx="2" ry="2"/><line x1="23" y1="13" x2="23" y2="11"/></svg>
+  </div>
+</div>
+
+<!-- Header -->
+<div class="header">
+  <h1>⚡ TaskMaster Pro</h1>
+  <p>Your ultimate Android automation toolkit</p>
+</div>
+
+<!-- Navigation Tabs -->
+<div class="nav-tabs" id="navTabs">
+  <button class="nav-tab active" data-panel="files" onclick="switchPanel('files')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+    Files
+  </button>
+  <button class="nav-tab" data-panel="ocr" onclick="switchPanel('ocr')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+    OCR
+  </button>
+  <button class="nav-tab" data-panel="crop" onclick="switchPanel('crop')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+    Crop
+  </button>
+  <button class="nav-tab" data-panel="clipboard" onclick="switchPanel('clipboard')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+    Clipboard
+  </button>
+  <button class="nav-tab" data-panel="apps" onclick="switchPanel('apps')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    Apps
+  </button>
+</div>
+
+<!-- FILE EXPLORER PANEL -->
+<div class="panel active" id="panel-files">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-icon green">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      </div>
+      <div>
+        <div class="card-title">File Explorer</div>
+        <div class="card-subtitle">Browse all device storage</div>
+      </div>
+    </div>
+
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" placeholder="Search files..." id="fileSearch" oninput="filterFiles()">
+    </div>
+
+    <div class="breadcrumb" id="breadcrumb"></div>
+    <div class="file-list" id="fileList"></div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat-card">
+      <div class="stat-value" id="totalFiles">0</div>
+      <div class="stat-label">Total Files</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="totalFolders">0</div>
+      <div class="stat-label">Folders</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="storageUsed">0 GB</div>
+      <div class="stat-label">Used</div>
+    </div>
+  </div>
+</div>
+
+<!-- OCR PANEL -->
+<div class="panel" id="panel-ocr">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-icon blue">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </div>
+      <div>
+        <div class="card-title">OCR Scanner</div>
+        <div class="card-subtitle">Extract text from any image</div>
+      </div>
+    </div>
+
+    <label class="label">Select Language</label>
+    <select class="lang-select" id="ocrLang">
+      <option value="eng">English</option>
+      <option value="hin">Hindi (हिन्दी)</option>
+      <option value="mar">Marathi (मराठी)</option>
+      <option value="tam">Tamil (தமிழ்)</option>
+      <option value="tel">Telugu (తెలుగు)</option>
+      <option value="ben">Bengali (বাংলা)</option>
+      <option value="guj">Gujarati (ગુજરાતી)</option>
+      <option value="kan">Kannada (ಕನ್ನಡ)</option>
+      <option value="mal">Malayalam (മലയാളം)</option>
+      <option value="pan">Punjabi (ਪੰਜਾਬੀ)</option>
+      <option value="urd">Urdu (اردو)</option>
+      <option value="ara">Arabic (العربية)</option>
+      <option value="chi_sim">Chinese Simplified (简体中文)</option>
+      <option value="chi_tra">Chinese Traditional (繁體中文)</option>
+      <option value="jpn">Japanese (日本語)</option>
+      <option value="kor">Korean (한국어)</option>
+      <option value="tha">Thai (ไทย)</option>
+      <option value="vie">Vietnamese (Tiếng Việt)</option>
+      <option value="rus">Russian (Русский)</option>
+      <option value="deu">German (Deutsch)</option>
+      <option value="fra">French (Français)</option>
+      <option value="spa">Spanish (Español)</option>
+      <option value="por">Portuguese (Português)</option>
+      <option value="ita">Italian (Italiano)</option>
+      <option value="nld">Dutch (Nederlands)</option>
+      <option value="pol">Polish (Polski)</option>
+      <option value="tur">Turkish (Türkçe)</option>
+      <option value="heb">Hebrew (עברית)</option>
+      <option value="ind">Indonesian (Bahasa Indonesia)</option>
+      <option value="msa">Malay (Bahasa Melayu)</option>
+    </select>
+  </div>
+
+  <div class="upload-zone" id="ocrUpload" onclick="document.getElementById('ocrFileInput').click()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    <h3>Upload Image</h3>
+    <p>Tap or drag an image to extract text</p>
+  </div>
+  <input type="file" id="ocrFileInput" accept="image/*" class="hidden" onchange="handleOCRImage(this)">
+
+  <div id="ocrPreviewSection" class="hidden">
+    <div class="ocr-preview">
+      <img id="ocrPreviewImg" src="" alt="Preview">
+    </div>
+
+    <div id="ocrProgress" class="hidden">
+      <div class="progress-bar"><div class="progress-fill" id="ocrProgressFill" style="width:0%"></div></div>
+      <div class="progress-text" id="ocrProgressText">Initializing OCR...</div>
+    </div>
+
+    <div id="ocrResultSection" class="hidden">
+      <label class="label">Extracted Text</label>
+      <div class="ocr-result" id="ocrResultText"></div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button class="btn btn-primary btn-sm" onclick="copyToClipboard(document.getElementById('ocrResultText').textContent, 'text')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copy Text
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="resetOCR()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          New Scan
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- IMAGE CROP PANEL -->
+<div class="panel" id="panel-crop">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-icon orange">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+      </div>
+      <div>
+        <div class="card-title">Smart Auto-Crop</div>
+        <div class="card-subtitle">Automatically detect & crop content</div>
+      </div>
+    </div>
+    <p style="font-size:13px; color:var(--text-secondary); line-height:1.6;">
+      Upload an image and the auto-crop engine will detect the main content area and remove unnecessary borders/whitespace.
+    </p>
+  </div>
+
+  <div class="upload-zone" id="cropUpload" onclick="document.getElementById('cropFileInput').click()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+    <h3>Upload Image to Crop</h3>
+    <p>Supports PNG, JPG, WEBP</p>
+  </div>
+  <input type="file" id="cropFileInput" accept="image/*" class="hidden" onchange="handleCropImage(this)">
+
+  <div id="cropPreviewSection" class="hidden">
+    <label class="label">Original Image</label>
+    <div class="crop-container">
+      <canvas id="cropOriginalCanvas"></canvas>
+    </div>
+
+    <label class="label">Edge Sensitivity</label>
+    <input type="range" class="sensitivity-slider" id="cropSensitivity" min="5" max="80" value="25" oninput="applyCrop()">
+
+    <label class="label" style="margin-top:12px;">Auto-Cropped Result</label>
+    <div class="crop-container">
+      <canvas id="cropResultCanvas"></canvas>
+    </div>
+
+    <div class="crop-controls">
+      <button class="btn btn-primary btn-sm" onclick="downloadCropped()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download
+      </button>
+      <button class="btn btn-secondary btn-sm" onclick="copyImageToClipboard()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Copy
+      </button>
+      <button class="btn btn-secondary btn-sm" onclick="resetCrop()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        Reset
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- CLIPBOARD PANEL -->
+<div class="panel" id="panel-clipboard">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-icon green">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+      </div>
+      <div>
+        <div class="card-title">Clipboard Manager</div>
+        <div class="card-subtitle">History of all copied items</div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:8px; margin-bottom:4px;">
+      <button class="btn btn-primary btn-sm" onclick="manualCopy()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Text
+      </button>
+      <button class="btn btn-danger btn-sm" onclick="clearClipboard()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        Clear All
+      </button>
+    </div>
+  </div>
+
+  <div class="clipboard-history" id="clipboardHistory"></div>
+  <div class="empty-state" id="clipboardEmpty">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+    <h3>No clipboard items yet</h3>
+    <p>Copy text from OCR or add items manually</p>
+  </div>
+</div>
+
+<!-- APP LAUNCHER PANEL -->
+<div class="panel" id="panel-apps">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-icon blue">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      </div>
+      <div>
+        <div class="card-title">App Launcher</div>
+        <div class="card-subtitle">Quick-launch your favorite apps</div>
+      </div>
+    </div>
+
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" placeholder="Search apps..." id="appSearch" oninput="filterApps()">
+    </div>
+  </div>
+
+  <div class="app-grid" id="appGrid"></div>
+</div>
+
+<!-- PWA Install Banner -->
+<div class="install-banner hidden" id="installBanner">
+  <div class="install-banner-icon">⚡</div>
+  <div class="install-banner-text">
+    <h4>Install TaskMaster Pro</h4>
+    <p>Add to home screen for full-screen experience</p>
+  </div>
+  <div class="install-banner-actions">
+    <button class="install-btn dismiss" onclick="dismissInstall()">Later</button>
+    <button class="install-btn primary" onclick="installPWA()">Install</button>
+  </div>
+</div>
+
+<!-- Toast Notification -->
+<div class="toast" id="toast"></div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <button class="bottom-nav-item active" onclick="switchPanel('files')" data-panel="files">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+    <span>Files</span>
+  </button>
+  <button class="bottom-nav-item" onclick="switchPanel('ocr')" data-panel="ocr">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    <span>OCR</span>
+  </button>
+  <button class="bottom-nav-item" onclick="switchPanel('crop')" data-panel="crop">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+    <span>Crop</span>
+  </button>
+  <button class="bottom-nav-item" onclick="switchPanel('clipboard')" data-panel="clipboard">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+    <span>Clipboard</span>
+  </button>
+  <button class="bottom-nav-item" onclick="switchPanel('apps')" data-panel="apps">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    <span>Apps</span>
+  </button>
+</div>
+
+<script>
+// ========== STATE ==========
+let clipboardItems = [];
+let currentPath = '/storage/emulated/0';
+let cropImageData = null;
+
+// ========== PANEL SWITCHING ==========
+function switchPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.remove('active'));
+  
+  document.getElementById('panel-' + id).classList.add('active');
+  document.querySelector(`.nav-tab[data-panel="${id}"]`).classList.add('active');
+  document.querySelector(`.bottom-nav-item[data-panel="${id}"]`).classList.add('active');
+}
+
+// ========== TOAST ==========
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ========== TIME ==========
+function updateTime() {
+  const now = new Date();
+  document.getElementById('statusTime').textContent = 
+    now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+updateTime();
+setInterval(updateTime, 30000);
+
+// ========== FILE EXPLORER ==========
+const fileSystem = {
+  '/storage/emulated/0': [
+    { name: 'DCIM', type: 'folder', modified: '2025-02-24', children: {
+      'Camera': [
+        { name: 'IMG_20250224_142356.jpg', type: 'image', size: '4.2 MB', modified: '2025-02-24' },
+        { name: 'IMG_20250223_091245.jpg', type: 'image', size: '3.8 MB', modified: '2025-02-23' },
+        { name: 'VID_20250222_183421.mp4', type: 'video', size: '128 MB', modified: '2025-02-22' },
+        { name: 'IMG_20250220_074512.jpg', type: 'image', size: '5.1 MB', modified: '2025-02-20' },
+      ],
+      'Screenshots': [
+        { name: 'Screenshot_20250225_103000.png', type: 'image', size: '1.2 MB', modified: '2025-02-25' },
+        { name: 'Screenshot_20250224_155000.png', type: 'image', size: '0.8 MB', modified: '2025-02-24' },
+      ]
+    }},
+    { name: 'Documents', type: 'folder', modified: '2025-02-25', children: {
+      '': [
+        { name: 'Resume_2025.pdf', type: 'doc', size: '245 KB', modified: '2025-02-20' },
+        { name: 'Project_Notes.docx', type: 'doc', size: '128 KB', modified: '2025-02-18' },
+        { name: 'Budget_Q1.xlsx', type: 'doc', size: '89 KB', modified: '2025-02-15' },
+        { name: 'Meeting_Minutes.txt', type: 'doc', size: '12 KB', modified: '2025-02-25' },
+      ]
+    }},
+    { name: 'Download', type: 'folder', modified: '2025-02-26', children: {
+      '': [
+        { name: 'app-release.apk', type: 'other', size: '45 MB', modified: '2025-02-26' },
+        { name: 'wallpaper_4k.jpg', type: 'image', size: '8.2 MB', modified: '2025-02-25' },
+        { name: 'podcast_ep42.mp3', type: 'audio', size: '62 MB', modified: '2025-02-24' },
+        { name: 'ebook_flutter.pdf', type: 'doc', size: '15 MB', modified: '2025-02-22' },
+      ]
+    }},
+    { name: 'Music', type: 'folder', modified: '2025-02-20', children: {
+      '': [
+        { name: 'playlist_favorites.m3u', type: 'audio', size: '2 KB', modified: '2025-02-20' },
+        { name: 'recording_001.wav', type: 'audio', size: '34 MB', modified: '2025-02-18' },
+      ]
+    }},
+    { name: 'WhatsApp', type: 'folder', modified: '2025-02-26', children: {
+      'Media': [
+        { name: 'IMG-20250226-WA0001.jpg', type: 'image', size: '1.5 MB', modified: '2025-02-26' },
+        { name: 'VID-20250225-WA0003.mp4', type: 'video', size: '24 MB', modified: '2025-02-25' },
+        { name: 'DOC-20250224-WA0002.pdf', type: 'doc', size: '3.2 MB', modified: '2025-02-24' },
+      ],
+      'Databases': [
+        { name: 'msgstore.db.crypt14', type: 'other', size: '156 MB', modified: '2025-02-26' },
+      ]
+    }},
+    { name: 'Android', type: 'folder', modified: '2025-02-26', children: {
+      'data': [
+        { name: 'com.google.android.apps.maps', type: 'folder', size: '', modified: '2025-02-26' },
+        { name: 'com.whatsapp', type: 'folder', size: '', modified: '2025-02-26' },
+      ]
+    }},
+    { name: 'Notifications', type: 'folder', modified: '2025-01-15', children: {
+      '': [
+        { name: 'notification_tone.ogg', type: 'audio', size: '120 KB', modified: '2025-01-15' },
+      ]
+    }},
+    { name: 'Ringtones', type: 'folder', modified: '2025-01-10', children: {
+      '': [
+        { name: 'ringtone_default.ogg', type: 'audio', size: '340 KB', modified: '2025-01-10' },
+      ]
+    }},
+  ]
+};
+
+let pathStack = ['/storage/emulated/0'];
+
+function getIconForType(type) {
+  const icons = {
+    folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+    video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>',
+    audio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>',
+  };
+  return icons[type] || icons.other;
+}
+
+function getFilesAtPath() {
+  if (pathStack.length === 1) return fileSystem['/storage/emulated/0'];
+  
+  let current = fileSystem['/storage/emulated/0'];
+  for (let i = 1; i < pathStack.length; i++) {
+    const folderName = pathStack[i];
+    const folder = current.find(f => f.name === folderName && f.type === 'folder');
+    if (folder && folder.children) {
+      const subKey = i < pathStack.length - 1 ? pathStack[i + 1] : '';
+      if (Object.keys(folder.children).length === 1 && folder.children['']) {
+        return folder.children[''];
+      }
+      if (i === pathStack.length - 1) {
+        // Show subfolders as navigable items
+        let items = [];
+        for (const [key, value] of Object.entries(folder.children)) {
+          if (key === '') {
+            items = items.concat(value);
+          } else {
+            items.push({ name: key, type: 'folder', modified: folder.modified, subItems: value });
+          }
+        }
+        return items;
+      }
+      const sub = folder.children[pathStack[i + 1]];
+      if (sub) return sub;
+    }
+  }
+  return [];
+}
+
+function renderFiles() {
+  const files = getFilesAtPath();
+  const search = document.getElementById('fileSearch').value.toLowerCase();
+  const filtered = files.filter(f => f.name.toLowerCase().includes(search));
+  
+  const list = document.getElementById('fileList');
+  list.innerHTML = '';
+
+  let fileCount = 0, folderCount = 0;
+
+  filtered.forEach(file => {
+    if (file.type === 'folder') folderCount++;
+    else fileCount++;
+
+    const item = document.createElement('div');
+    item.className = 'file-item';
+    item.innerHTML = `
+      <div class="file-icon ${file.type}">${getIconForType(file.type)}</div>
+      <div class="file-info">
+        <div class="file-name">${file.name}</div>
+        <div class="file-meta">${file.size || '--'} · ${file.modified}</div>
+      </div>
+      <div class="file-actions">
+        ${file.type !== 'folder' ? `
+          <button class="file-action-btn" onclick="event.stopPropagation(); copyToClipboard('${file.name}', 'text')" title="Copy name">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+        ` : ''}
+        <button class="file-action-btn" onclick="event.stopPropagation(); showToast('More options')" title="More">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+        </button>
+      </div>
+    `;
+    
+    if (file.type === 'folder') {
+      item.onclick = () => {
+        pathStack.push(file.name);
+        renderFiles();
+        renderBreadcrumb();
+      };
+    }
+    list.appendChild(item);
+  });
+
+  document.getElementById('totalFiles').textContent = fileCount;
+  document.getElementById('totalFolders').textContent = folderCount;
+  document.getElementById('storageUsed').textContent = '24.7 GB';
+  renderBreadcrumb();
+}
+
+function renderBreadcrumb() {
+  const bc = document.getElementById('breadcrumb');
+  bc.innerHTML = '';
+  
+  const labels = ['Internal Storage', ...pathStack.slice(1)];
+  labels.forEach((label, i) => {
+    if (i > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'sep';
+      sep.textContent = '›';
+      bc.appendChild(sep);
+    }
+    const span = document.createElement('span');
+    span.textContent = label;
+    span.onclick = () => {
+      pathStack = pathStack.slice(0, i + 1);
+      renderFiles();
+    };
+    bc.appendChild(span);
+  });
+}
+
+function filterFiles() { renderFiles(); }
+
+// ========== OCR ==========
+function handleOCRImage(input) {
+  if (!input.files[0]) return;
+  const file = input.files[0];
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    document.getElementById('ocrPreviewImg').src = e.target.result;
+    document.getElementById('ocrUpload').classList.add('hidden');
+    document.getElementById('ocrPreviewSection').classList.remove('hidden');
+    document.getElementById('ocrProgress').classList.remove('hidden');
+    document.getElementById('ocrResultSection').classList.add('hidden');
+    runOCR(e.target.result);
+  };
+  reader.readAsDataURL(file);
+}
+
+async function runOCR(imageSrc) {
+  const lang = document.getElementById('ocrLang').value;
+  const progressFill = document.getElementById('ocrProgressFill');
+  const progressText = document.getElementById('ocrProgressText');
+
+  try {
+    const result = await Tesseract.recognize(imageSrc, lang, {
+      logger: m => {
+        if (m.status === 'recognizing text') {
+          const pct = Math.round(m.progress * 100);
+          progressFill.style.width = pct + '%';
+          progressText.textContent = `Recognizing text... ${pct}%`;
+        } else {
+          progressText.textContent = m.status.charAt(0).toUpperCase() + m.status.slice(1) + '...';
+        }
+      }
+    });
+
+    document.getElementById('ocrResultText').textContent = result.data.text || 'No text detected.';
+    document.getElementById('ocrProgress').classList.add('hidden');
+    document.getElementById('ocrResultSection').classList.remove('hidden');
+    showToast('OCR complete!');
+  } catch (err) {
+    progressText.textContent = 'Error: ' + err.message;
+    progressFill.style.background = 'var(--danger)';
+  }
+}
+
+function resetOCR() {
+  document.getElementById('ocrUpload').classList.remove('hidden');
+  document.getElementById('ocrPreviewSection').classList.add('hidden');
+  document.getElementById('ocrFileInput').value = '';
+}
+
+// OCR drag & drop
+const ocrUpload = document.getElementById('ocrUpload');
+ocrUpload.addEventListener('dragover', e => { e.preventDefault(); ocrUpload.classList.add('dragover'); });
+ocrUpload.addEventListener('dragleave', () => ocrUpload.classList.remove('dragover'));
+ocrUpload.addEventListener('drop', e => {
+  e.preventDefault();
+  ocrUpload.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) {
+    document.getElementById('ocrFileInput').files = e.dataTransfer.files;
+    handleOCRImage(document.getElementById('ocrFileInput'));
+  }
+});
+
+// ========== IMAGE AUTO-CROP ==========
+let originalImage = null;
+
+function handleCropImage(input) {
+  if (!input.files[0]) return;
+  const file = input.files[0];
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      originalImage = img;
+      const canvas = document.getElementById('cropOriginalCanvas');
+      const ctx = canvas.getContext('2d');
+      
+      // Scale for display
+      const maxW = canvas.parentElement.clientWidth;
+      const scale = Math.min(maxW / img.width, 400 / img.height, 1);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      
+      document.getElementById('cropUpload').classList.add('hidden');
+      document.getElementById('cropPreviewSection').classList.remove('hidden');
+      applyCrop();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function applyCrop() {
+  if (!originalImage) return;
+  
+  const sensitivity = parseInt(document.getElementById('cropSensitivity').value);
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = originalImage.width;
+  canvas.height = originalImage.height;
+  ctx.drawImage(originalImage, 0, 0);
+  
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = imageData.data;
+  const w = canvas.width;
+  const h = canvas.height;
+  
+  // Detect background color from corners
+  const corners = [
+    [0, 0], [w-1, 0], [0, h-1], [w-1, h-1]
+  ];
+  let bgR = 0, bgG = 0, bgB = 0;
+  corners.forEach(([x, y]) => {
+    const i = (y * w + x) * 4;
+    bgR += data[i]; bgG += data[i+1]; bgB += data[i+2];
+  });
+  bgR = Math.round(bgR/4); bgG = Math.round(bgG/4); bgB = Math.round(bgB/4);
+  
+  // Find content bounds
+  let top = h, left = w, bottom = 0, right = 0;
+  const threshold = sensitivity;
+  
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const diff = Math.abs(data[i] - bgR) + Math.abs(data[i+1] - bgG) + Math.abs(data[i+2] - bgB);
+      if (diff > threshold) {
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+        if (x < left) left = x;
+        if (x > right) right = x;
+      }
+    }
+  }
+  
+  // Add small padding
+  const pad = Math.max(5, Math.min(w, h) * 0.01);
+  top = Math.max(0, top - pad);
+  left = Math.max(0, left - pad);
+  bottom = Math.min(h - 1, bottom + pad);
+  right = Math.min(w - 1, right + pad);
+  
+  const cropW = right - left + 1;
+  const cropH = bottom - top + 1;
+  
+  if (cropW < 10 || cropH < 10) {
+    showToast('Could not detect content area');
+    return;
+  }
+  
+  // Draw cropped result
+  const resultCanvas = document.getElementById('cropResultCanvas');
+  const rctx = resultCanvas.getContext('2d');
+  const displayScale = Math.min(resultCanvas.parentElement.clientWidth / cropW, 400 / cropH, 1);
+  resultCanvas.width = cropW * displayScale;
+  resultCanvas.height = cropH * displayScale;
+  rctx.drawImage(originalImage, left, top, cropW, cropH, 0, 0, resultCanvas.width, resultCanvas.height);
+  
+  // Store crop data for download
+  cropImageData = { left, top, cropW, cropH };
+}
+
+function downloadCropped() {
+  if (!originalImage || !cropImageData) return;
+  const { left, top, cropW, cropH } = cropImageData;
+  const canvas = document.createElement('canvas');
+  canvas.width = cropW;
+  canvas.height = cropH;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(originalImage, left, top, cropW, cropH, 0, 0, cropW, cropH);
+  
+  const link = document.createElement('a');
+  link.download = 'cropped_image.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  showToast('Image downloaded!');
+}
+
+async function copyImageToClipboard() {
+  if (!originalImage || !cropImageData) return;
+  const { left, top, cropW, cropH } = cropImageData;
+  const canvas = document.createElement('canvas');
+  canvas.width = cropW;
+  canvas.height = cropH;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(originalImage, left, top, cropW, cropH, 0, 0, cropW, cropH);
+  
+  try {
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    addToClipboard('[Cropped Image]', 'image');
+    showToast('Image copied to clipboard!');
+  } catch {
+    showToast('Copy failed - try downloading instead');
+  }
+}
+
+function resetCrop() {
+  document.getElementById('cropUpload').classList.remove('hidden');
+  document.getElementById('cropPreviewSection').classList.add('hidden');
+  document.getElementById('cropFileInput').value = '';
+  originalImage = null;
+  cropImageData = null;
+}
+
+// Crop drag & drop
+const cropUpload = document.getElementById('cropUpload');
+cropUpload.addEventListener('dragover', e => { e.preventDefault(); cropUpload.classList.add('dragover'); });
+cropUpload.addEventListener('dragleave', () => cropUpload.classList.remove('dragover'));
+cropUpload.addEventListener('drop', e => {
+  e.preventDefault();
+  cropUpload.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) {
+    document.getElementById('cropFileInput').files = e.dataTransfer.files;
+    handleCropImage(document.getElementById('cropFileInput'));
+  }
+});
+
+// ========== CLIPBOARD ==========
+function copyToClipboard(text, type = 'text') {
+  navigator.clipboard.writeText(text).then(() => {
+    addToClipboard(text, type);
+    showToast('Copied to clipboard!');
+  }).catch(() => {
+    // Fallback
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    addToClipboard(text, type);
+    showToast('Copied to clipboard!');
+  });
+}
+
+function addToClipboard(text, type) {
+  clipboardItems.unshift({
+    content: text,
+    type: type,
+    time: new Date()
+  });
+  if (clipboardItems.length > 50) clipboardItems.pop();
+  renderClipboard();
+}
+
+function renderClipboard() {
+  const container = document.getElementById('clipboardHistory');
+  const empty = document.getElementById('clipboardEmpty');
+  
+  if (clipboardItems.length === 0) {
+    container.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  
+  container.innerHTML = clipboardItems.map((item, i) => {
+    const timeAgo = getTimeAgo(item.time);
+    return `
+      <div class="clip-item" onclick="reClip(${i})">
+        <span class="clip-badge ${item.type}">${item.type}</span>
+        <div class="clip-content">${escapeHtml(item.content)}</div>
+        <span class="clip-time">${timeAgo}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function reClip(i) {
+  const item = clipboardItems[i];
+  navigator.clipboard.writeText(item.content).catch(() => {});
+  showToast('Re-copied to clipboard!');
+}
+
+function manualCopy() {
+  const text = prompt('Enter text to copy:');
+  if (text) copyToClipboard(text, 'text');
+}
+
+function clearClipboard() {
+  if (clipboardItems.length === 0) return;
+  clipboardItems = [];
+  renderClipboard();
+  showToast('Clipboard cleared');
+}
+
+function getTimeAgo(date) {
+  const diff = (Date.now() - date.getTime()) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+  return Math.floor(diff/86400) + 'd ago';
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ========== APP LAUNCHER ==========
+const apps = [
+  { name: 'Chrome', icon: '🌐', color: '#4285f4', pkg: 'com.android.chrome' },
+  { name: 'Gmail', icon: '✉️', color: '#ea4335', pkg: 'com.google.android.gm' },
+  { name: 'Maps', icon: '🗺️', color: '#34a853', pkg: 'com.google.android.apps.maps' },
+  { name: 'YouTube', icon: '▶️', color: '#ff0000', pkg: 'com.google.android.youtube' },
+  { name: 'Camera', icon: '📷', color: '#555566', pkg: 'com.android.camera' },
+  { name: 'Photos', icon: '🖼️', color: '#4285f4', pkg: 'com.google.android.apps.photos' },
+  { name: 'WhatsApp', icon: '💬', color: '#25d366', pkg: 'com.whatsapp' },
+  { name: 'Instagram', icon: '📸', color: '#e1306c', pkg: 'com.instagram.android' },
+  { name: 'Telegram', icon: '✈️', color: '#0088cc', pkg: 'org.telegram.messenger' },
+  { name: 'Twitter / X', icon: '🐦', color: '#1da1f2', pkg: 'com.twitter.android' },
+  { name: 'Spotify', icon: '🎵', color: '#1db954', pkg: 'com.spotify.music' },
+  { name: 'Netflix', icon: '🎬', color: '#e50914', pkg: 'com.netflix.mediaclient' },
+  { name: 'Settings', icon: '⚙️', color: '#78909c', pkg: 'com.android.settings' },
+  { name: 'Calculator', icon: '🧮', color: '#607d8b', pkg: 'com.google.android.calculator' },
+  { name: 'Calendar', icon: '📅', color: '#4285f4', pkg: 'com.google.android.calendar' },
+  { name: 'Clock', icon: '⏰', color: '#4fc3f7', pkg: 'com.google.android.deskclock' },
+  { name: 'Files', icon: '📁', color: '#ffaa22', pkg: 'com.google.android.documentsui' },
+  { name: 'Phone', icon: '📞', color: '#4caf50', pkg: 'com.android.dialer' },
+  { name: 'Messages', icon: '💌', color: '#2196f3', pkg: 'com.google.android.apps.messaging' },
+  { name: 'Drive', icon: '☁️', color: '#ffd600', pkg: 'com.google.android.apps.docs' },
+  { name: 'Contacts', icon: '👤', color: '#4285f4', pkg: 'com.google.android.contacts' },
+  { name: 'Play Store', icon: '🛒', color: '#00bcd4', pkg: 'com.android.vending' },
+  { name: 'Translate', icon: '🌍', color: '#4285f4', pkg: 'com.google.android.apps.translate' },
+  { name: 'Notes', icon: '📝', color: '#ffeb3b', pkg: 'com.google.android.keep' },
+];
+
+function renderApps() {
+  const search = (document.getElementById('appSearch')?.value || '').toLowerCase();
+  const filtered = apps.filter(a => a.name.toLowerCase().includes(search));
+  const grid = document.getElementById('appGrid');
+  
+  grid.innerHTML = filtered.map(app => `
+    <div class="app-item" onclick="launchApp('${app.pkg}', '${app.name}')">
+      <div class="app-icon-wrapper" style="background:${app.color}22;">
+        <span>${app.icon}</span>
+      </div>
+      <div class="app-name">${app.name}</div>
+    </div>
+  `).join('');
+}
+
+function filterApps() { renderApps(); }
+
+function launchApp(pkg, name) {
+  // On a real Android device with WebView bridge, this would use:
+  // Android.launchApp(pkg) or intent:// scheme
+  const intentUrl = `intent://#Intent;package=${pkg};end`;
+  
+  showToast(`Launching ${name}...`);
+  
+  // Try intent scheme (works on real Android)
+  try {
+    window.location.href = intentUrl;
+  } catch {
+    // Fallback: show the package name
+    setTimeout(() => {
+      showToast(`Package: ${pkg}`);
+    }, 1500);
+  }
+}
+
+// ========== INIT ==========
+renderFiles();
+renderClipboard();
+renderApps();
+
+// Check URL params for deep linking
+const urlParams = new URLSearchParams(window.location.search);
+const tabParam = urlParams.get('tab');
+if (tabParam && ['files','ocr','crop','clipboard','apps'].includes(tabParam)) {
+  switchPanel(tabParam);
+}
+
+// ========== PWA SERVICE WORKER ==========
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => console.log('SW registered:', reg.scope))
+      .catch(err => console.log('SW registration failed:', err));
+  });
+}
+
+// ========== PWA INSTALL PROMPT ==========
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Show custom install banner
+  document.getElementById('installBanner').classList.remove('hidden');
+});
+
+function installPWA() {
+  if (!deferredPrompt) {
+    // Fallback: show manual instructions
+    showToast('Open browser menu → "Add to Home Screen"');
+    return;
+  }
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(result => {
+    if (result.outcome === 'accepted') {
+      showToast('TaskMaster Pro installed! 🎉');
+    }
+    deferredPrompt = null;
+    document.getElementById('installBanner').classList.add('hidden');
+  });
+}
+
+function dismissInstall() {
+  document.getElementById('installBanner').classList.add('hidden');
+}
+
+window.addEventListener('appinstalled', () => {
+  showToast('TaskMaster Pro installed successfully! ⚡');
+  document.getElementById('installBanner').classList.add('hidden');
+});
+
+// Detect if already running as PWA
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+  console.log('Running as installed PWA');
+}
+</script>
+</body>
+</html>

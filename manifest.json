@@ -1,0 +1,40 @@
+{
+  "name": "TaskMaster Pro",
+  "short_name": "TaskMaster",
+  "description": "Your ultimate Android automation toolkit - OCR, File Explorer, Auto-Crop, Clipboard & App Launcher",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0a0f",
+  "theme_color": "#00e5a0",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "OCR Scanner",
+      "short_name": "OCR",
+      "url": "/index.html?tab=ocr",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Auto Crop",
+      "short_name": "Crop",
+      "url": "/index.html?tab=crop",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
